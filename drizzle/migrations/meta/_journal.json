@@ -1,0 +1,34 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1795724307078,
+      "tag": "0000_operations_foundation",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1795724355704,
+      "tag": "0001_profiles_and_attendance",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1795724870226,
+      "tag": "0002_team_access",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1795725224926,
+      "tag": "0003_shift_scoped_gps_tracking",
+      "breakpoints": true
+    }
+  ]
+}
