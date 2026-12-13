@@ -8,8 +8,14 @@
   "include": [
     "next-env.d.ts",
     "next.config.ts",
+    "proxy.ts",
     "app/**/*.ts",
     "app/**/*.tsx",
+    "src/lib/**/*.ts",
+    "src/lib/**/*.tsx",
+    "src/components/auth/**/*.tsx",
+    "src/components/ui/**/*.tsx",
+    "src/integrations/supabase/types.ts",
     ".next/types/**/*.ts"
   ],
   "exclude": ["node_modules"]
