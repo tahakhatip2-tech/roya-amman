@@ -23,6 +23,7 @@
     "src/features/complaints/domain.ts",
     "src/features/complaints/data.ts",
     "src/features/complaints/actions.ts",
+    "src/components/platform-next/**/*.tsx",
     "src/components/auth/**/*.tsx",
     "src/components/ui/**/*.tsx",
     "src/integrations/supabase/types.ts",

@@ -1,17 +1,9 @@
-import { requireUser } from "@/lib/auth/require-user";
+import { WorkerScreen } from "@/components/platform-next/worker-screen";
+import { getAttendanceOverview } from "@/features/operations/data";
+
+export const dynamic = "force-dynamic";
 
 export default async function WorkerPage() {
-  const user = await requireUser();
-
-  return (
-    <main className="auth-page">
-      <div className="auth-form">
-        <h1>الحضور والانصراف</h1>
-        <p dir="ltr">{user.email}</p>
-        <p className="text-sm text-gray-600">
-          Worker attendance migration placeholder. GPS and camera parity arrives in the field phase.
-        </p>
-      </div>
-    </main>
-  );
+  const data = await getAttendanceOverview();
+  return <WorkerScreen data={data} />;
 }

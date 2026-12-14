@@ -1,20 +1,36 @@
-import { requireRole } from "@/lib/auth/require-role";
+import type { Metadata } from "next";
 
-export default async function ManagePage() {
-  const { role, workspaceId } = await requireRole(["owner", "manager"]);
+import { CreateWorkspaceForm } from "@/components/platform-next/create-workspace-form";
+import { ModulePage } from "@/components/platform-next/module-page";
+import { PageHeading, Shell } from "@/components/platform-next/shell";
+import { getCompanyOperationsData } from "@/features/operations/data";
+import { isSection } from "@/features/operations/sections";
+import { pageMetadata } from "@/lib/metadata";
 
-  return (
-    <main className="auth-page">
-      <div className="auth-form">
-        <h1>مساحة شركتي</h1>
-        <p>الدور: {role}</p>
-        <p dir="ltr" className="text-xs">
-          {workspaceId}
-        </p>
-        <p className="text-sm text-gray-600">
-          Management migration placeholder. Full management UI arrives in the components phase.
-        </p>
-      </div>
-    </main>
-  );
+export const dynamic = "force-dynamic";
+
+export const metadata: Metadata = pageMetadata(
+  "إدارة الشركة",
+  "Private RU’YA AMMAN company operations and employee administration.",
+);
+
+export default async function ManagePage({
+  searchParams,
+}: {
+  searchParams: Promise<{ section?: string }>;
+}) {
+  const { section: raw } = await searchParams;
+  const section = raw && isSection(raw) ? raw : "employees";
+  const data = await getCompanyOperationsData();
+
+  if (!data) {
+    return (
+      <Shell>
+        <PageHeading section="settings" />
+        <CreateWorkspaceForm />
+      </Shell>
+    );
+  }
+
+  return <ModulePage data={data} section={section} />;
 }

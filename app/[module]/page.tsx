@@ -1,8 +1,12 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
+import { ModulePage } from "@/components/platform-next/module-page";
+import { getPublicOperationsData } from "@/features/operations/data";
 import { isSection, sectionTitles } from "@/features/operations/sections";
 import { pageMetadata } from "@/lib/metadata";
+
+export const dynamic = "force-dynamic";
 
 type ModuleParams = { module: string };
 
@@ -23,25 +27,13 @@ export async function generateMetadata({
   );
 }
 
-export default async function ModulePage({ params }: { params: Promise<ModuleParams> }) {
+export default async function ModuleRoute({ params }: { params: Promise<ModuleParams> }) {
   const { module } = await params;
 
   if (!isSection(module)) {
     notFound();
   }
 
-  const titles = sectionTitles[module];
-
-  return (
-    <main className="auth-page">
-      <div className="auth-form">
-        <h1>{titles.ar}</h1>
-        <p className="text-xs text-gray-500">{titles.en}</p>
-        <p className="text-sm text-gray-600">
-          Module route is wired. Data and full presentation arrive in the data and components
-          phases.
-        </p>
-      </div>
-    </main>
-  );
+  const data = await getPublicOperationsData();
+  return <ModulePage data={data} section={module} />;
 }
