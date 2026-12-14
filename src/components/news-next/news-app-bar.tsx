@@ -83,7 +83,7 @@ export function NewsPortalLayout({ children }: { children: ReactNode }) {
               </Button>
             ) : (
               <Button variant="outline" size="sm" asChild>
-                <Link href="/auth">{t("دخول", "Sign in")}</Link>
+                <Link href="/portal">{t("دخول", "Sign in")}</Link>
               </Button>
             )}
           </div>

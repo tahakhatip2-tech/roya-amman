@@ -4,8 +4,9 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 
 import { getAuthContext } from "@/lib/auth/context";
+import { normalizePhone, phoneToLoginEmail } from "@/lib/auth/login-email";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { attendanceAllowed, attendanceSchema, recordSchema } from "./domain";
+import { attendanceAllowed, attendanceSchema, employeeAccountSchema, recordSchema } from "./domain";
 import { getManagedWorkspace } from "./data";
 
 function revalidateOperations() {
@@ -304,4 +305,124 @@ export async function assignAccount(input: unknown) {
 
   revalidatePath("/manage");
   return { success: true };
+}
+
+export async function registerEmployeeWithAccount(input: unknown) {
+  const data = employeeAccountSchema.parse(input);
+  const { supabase, user } = await getAuthContext();
+  const membership = await getManagedWorkspace(supabase, user.id);
+
+  const phone = normalizePhone(data.phone);
+  const loginEmail = phoneToLoginEmail(data.phone);
+  if (!phone || phone.length < 8 || !loginEmail) {
+    throw new Error("يرجى إدخال رقم هاتف صحيح");
+  }
+
+  let zoneId = data.zone_id || null;
+  if (!zoneId && !data.new_zone) {
+    throw new Error("يرجى اختيار منطقة عمل أو تحديدها على الخريطة");
+  }
+  if (zoneId) {
+    const { data: zone } = await supabase
+      .from("cleaning_zones")
+      .select("id")
+      .eq("id", zoneId)
+      .eq("workspace_id", membership.workspaceId)
+      .maybeSingle();
+    if (!zone) throw new Error("منطقة العمل المحددة غير صالحة");
+  }
+
+  const admin = createAdminSupabaseClient();
+
+  const { data: existingPhone, error: phoneError } = await admin
+    .from("employees")
+    .select("id")
+    .eq("phone", phone)
+    .limit(1)
+    .maybeSingle();
+  if (phoneError) throw new Error(phoneError.message);
+  if (existingPhone) throw new Error("رقم الهاتف مسجّل مسبقاً");
+
+  const { data: created, error: createError } = await admin.auth.admin.createUser({
+    email: loginEmail,
+    password: data.password,
+    email_confirm: true,
+    user_metadata: { display_name: data.name, phone },
+  });
+  if (createError || !created.user) {
+    const message = createError?.message ?? "";
+    if (/already|registered|exists/i.test(message)) {
+      throw new Error("رقم الهاتف مسجّل مسبقاً");
+    }
+    throw new Error(message || "تعذر إنشاء حساب الدخول");
+  }
+  const newUserId = created.user.id;
+
+  let createdZoneId: string | null = null;
+  try {
+    if (!zoneId && data.new_zone) {
+      const zoneCode = data.new_zone.code || `Z-${crypto.randomUUID().slice(0, 6).toUpperCase()}`;
+      const { data: zoneRow, error: zoneError } = await supabase
+        .from("cleaning_zones")
+        .insert({
+          workspace_id: membership.workspaceId,
+          city_id: data.city_id || null,
+          name: data.new_zone.name,
+          code: zoneCode,
+          latitude: data.new_zone.latitude,
+          longitude: data.new_zone.longitude,
+          radius_m: data.new_zone.radius_m,
+        })
+        .select("id")
+        .single();
+      if (zoneError) throw new Error(zoneError.message);
+      zoneId = zoneRow.id;
+      createdZoneId = zoneRow.id;
+    }
+
+    const { error: roleError } = await admin.from("user_roles").insert({
+      user_id: newUserId,
+      workspace_id: membership.workspaceId,
+      role: "employee",
+    });
+    if (roleError) throw new Error(roleError.message);
+
+    const employeeCode = data.code || `EMP-${crypto.randomUUID().slice(0, 8).toUpperCase()}`;
+    const { data: employee, error: employeeError } = await supabase
+      .from("employees")
+      .insert({
+        workspace_id: membership.workspaceId,
+        user_id: newUserId,
+        employee_code: employeeCode,
+        full_name: data.name,
+        job_title: data.job_title || "عامل نظافة",
+        city_id: data.city_id || null,
+        zone_id: zoneId,
+        status: "off_duty",
+        phone,
+      })
+      .select("id")
+      .single();
+    if (employeeError) throw new Error(employeeError.message);
+
+    revalidateOperations();
+    revalidatePath("/worker");
+
+    return {
+      employeeId: employee.id,
+      phone,
+      loginEmail,
+      password: data.password,
+    };
+  } catch (error) {
+    await admin.auth.admin.deleteUser(newUserId).catch(() => {});
+    if (createdZoneId) {
+      await supabase
+        .from("cleaning_zones")
+        .delete()
+        .eq("id", createdZoneId)
+        .eq("workspace_id", membership.workspaceId);
+    }
+    throw error;
+  }
 }

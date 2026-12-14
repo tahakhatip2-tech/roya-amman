@@ -3,6 +3,7 @@ import { describe, it, expect } from "vitest";
 import {
   attendanceAllowed,
   attendanceSchema,
+  employeeAccountSchema,
   insideZone,
   netWeight,
   recordSchema,
@@ -76,5 +77,40 @@ describe("Record validation", () => {
     expect(sectionSchema.safeParse("dashboard").success).toBe(true);
     expect(sectionSchema.safeParse("attendance").success).toBe(true);
     expect(sectionSchema.safeParse("home").success).toBe(false);
+  });
+});
+
+describe("Employee account registration", () => {
+  const base = {
+    name: "  أحمد الموظف  ",
+    phone: "0791234567",
+    password: "StrongPass1!",
+    job_title: "عامل نظافة",
+    city_id: "",
+    zone_id: "",
+    new_zone: {
+      name: "منطقة أحمد",
+      latitude: "31.95",
+      longitude: "35.91",
+      radius_m: "650",
+    },
+  };
+
+  it("trims names and coerces map coordinates for a new zone", () => {
+    const parsed = employeeAccountSchema.parse(base);
+    expect(parsed.name).toBe("أحمد الموظف");
+    expect(parsed.new_zone?.latitude).toBe(31.95);
+    expect(parsed.new_zone?.radius_m).toBe(650);
+  });
+
+  it("rejects short passwords and out-of-range coordinates", () => {
+    expect(employeeAccountSchema.safeParse({ ...base, password: "short" }).success).toBe(false);
+    expect(
+      employeeAccountSchema.safeParse({
+        ...base,
+        new_zone: { ...base.new_zone, latitude: 95 },
+      }).success,
+    ).toBe(false);
+    expect(employeeAccountSchema.safeParse({ ...base, phone: "12" }).success).toBe(false);
   });
 });

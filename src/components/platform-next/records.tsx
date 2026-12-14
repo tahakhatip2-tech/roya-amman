@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import {
   Search,
@@ -20,8 +20,10 @@ import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { Employee, PlatformData, RecordInput } from "@/features/operations/domain";
 import { deleteRecord, saveRecord } from "@/features/operations/actions";
+import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { useText } from "./providers";
 import { PageHeading } from "./shell";
+import { RegisterEmployeeDialog } from "./register-employee-dialog";
 
 type Entity = "employees" | "cities" | "zones" | "fleet" | "facilities" | "routes";
 
@@ -173,7 +175,7 @@ export function EmployeeTable({
                     </span>
                     <div>
                       {e.full_name}
-                      <small>{e.employee_code}</small>
+                      <small>{e.phone ? `${e.employee_code} · ${e.phone}` : e.employee_code}</small>
                     </div>
                   </div>
                 </td>
@@ -279,6 +281,7 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
   const [ascending, setAscending] = useState(true);
   const [page, setPage] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
+  const [registering, setRegistering] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const base = {
@@ -291,6 +294,52 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
     longitude: 35.9106,
     radius_m: 500,
   };
+
+  useEffect(() => {
+    if (data.demo || entity !== "employees") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("register") !== "employee") return;
+    setRegistering(true);
+    params.delete("register");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`,
+    );
+  }, [data.demo, entity]);
+
+  async function startAdd() {
+    if (data.demo) {
+      const target = `/manage?section=${entity}${entity === "employees" ? "&register=employee" : ""}`;
+      const supabase = getBrowserSupabase();
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) {
+        router.push(`/auth?next=${encodeURIComponent(target)}`);
+        return;
+      }
+      const { data: roleRow } = await supabase
+        .from("user_roles")
+        .select("role")
+        .eq("user_id", user.id)
+        .limit(1)
+        .maybeSingle();
+      router.push(roleRow?.role === "employee" ? "/worker" : target);
+      return;
+    }
+    if (entity === "employees") {
+      setRegistering(true);
+      return;
+    }
+    setEditing({
+      entity,
+      name: "",
+      ...base,
+      status: entity === "fleet" ? "ready" : "active",
+    });
+  }
 
   let items: Item[] = [];
   switch (entity) {
@@ -349,21 +398,11 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
   return (
     <>
       <PageHeading section={entity}>
-        <Button
-          onClick={() =>
-            data.demo
-              ? router.push("/auth")
-              : setEditing({
-                  entity,
-                  name: "",
-                  ...base,
-                  status:
-                    entity === "employees" ? "off_duty" : entity === "fleet" ? "ready" : "active",
-                })
-          }
-        >
+        <Button onClick={() => void startAdd()}>
           <Plus />
-          {t("إضافة سجل", "Add record")}
+          {entity === "employees"
+            ? t("تسجيل موظف وحساب دخول", "Register employee & account")
+            : t("إضافة سجل", "Add record")}
         </Button>
       </PageHeading>
       <section className="panel">
@@ -505,6 +544,13 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
           data={data}
           initial={editing}
           onClose={() => setEditing(null)}
+          onSaved={refresh}
+        />
+      )}
+      {registering && (
+        <RegisterEmployeeDialog
+          data={data}
+          onClose={() => setRegistering(false)}
           onSaved={refresh}
         />
       )}

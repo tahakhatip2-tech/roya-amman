@@ -172,6 +172,10 @@ export function Shell({
             <Newspaper />
             <span>{t("مدونة رؤية عمان", "RU’YA AMMAN News")}</span>
           </Link>
+          <Link href="/staff/login" className="nav-item">
+            <ClipboardCheck />
+            <span>{t("بوابة الموظفين", "Employee portal")}</span>
+          </Link>
           {user && (
             <Link href="/account" className="nav-item">
               <UserCircle2 />
@@ -201,7 +205,7 @@ export function Shell({
               <LogOut />
             </Button>
           ) : (
-            <Link href="/auth" title={t("تسجيل الدخول", "Sign in")}>
+            <Link href="/portal" title={t("تسجيل الدخول", "Sign in")}>
               <ArrowUpLeft size={17} />
             </Link>
           )}
@@ -268,7 +272,7 @@ export function Shell({
               </Button>
             ) : (
               <Button variant="outline" size="sm" asChild>
-                <Link href="/auth">{t("تسجيل الدخول", "Sign in")}</Link>
+                <Link href="/portal">{t("تسجيل الدخول", "Sign in")}</Link>
               </Button>
             )}
           </div>
@@ -318,7 +322,7 @@ export function SampleBanner({ demo }: { demo: boolean }) {
           )}
         </span>
       </span>
-      <Link href="/auth" className="text-primary whitespace-nowrap">
+      <Link href="/manage?section=employees" className="text-primary whitespace-nowrap">
         {t("الانتقال إلى مساحة شركتي", "Open my company")} ←
       </Link>
     </div>

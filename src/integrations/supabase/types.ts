@@ -197,14 +197,14 @@ isOneToOne: false
                   ]
                 },"employees": {
                   Row: {
-                    "city_id": string | null,"created_at": string,"employee_code": string,"employment_date": string,"full_name": string,"id": string,"job_title": string,"shift_name": string,"status": string,"user_id": string | null,"workspace_id": string,"zone_id": string | null
+                    "city_id": string | null,"created_at": string,"employee_code": string,"employment_date": string,"full_name": string,"id": string,"job_title": string,"phone": string | null,"shift_name": string,"status": string,"user_id": string | null,"workspace_id": string,"zone_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_id"?: string | null,"created_at"?: string,"employee_code": string,"employment_date"?: string,"full_name": string,"id"?: string,"job_title"?: string,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id": string,"zone_id"?: string | null
+                    "city_id"?: string | null,"created_at"?: string,"employee_code": string,"employment_date"?: string,"full_name": string,"id"?: string,"job_title"?: string,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id": string,"zone_id"?: string | null
                   }
                   Update: {
-                    "city_id"?: string | null,"created_at"?: string,"employee_code"?: string,"employment_date"?: string,"full_name"?: string,"id"?: string,"job_title"?: string,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id"?: string,"zone_id"?: string | null
+                    "city_id"?: string | null,"created_at"?: string,"employee_code"?: string,"employment_date"?: string,"full_name"?: string,"id"?: string,"job_title"?: string,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id"?: string,"zone_id"?: string | null
                   }
                   Relationships: [
                     {

@@ -74,6 +74,26 @@ export const recordSchema = z.object({
   radius_m: z.coerce.number().int().positive().max(50000).default(500),
 });
 export type RecordInput = z.input<typeof recordSchema>;
+export const employeeAccountSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  code: z.string().trim().max(40).default(""),
+  phone: z.string().trim().min(6).max(32),
+  password: z.string().min(8).max(72),
+  job_title: z.string().trim().max(80).default(""),
+  city_id: z.string().default(""),
+  zone_id: z.string().default(""),
+  new_zone: z
+    .object({
+      name: z.string().trim().min(2).max(120),
+      code: z.string().trim().max(40).default(""),
+      latitude: z.coerce.number().min(-90).max(90),
+      longitude: z.coerce.number().min(-180).max(180),
+      radius_m: z.coerce.number().int().positive().max(50000),
+    })
+    .nullable()
+    .default(null),
+});
+export type EmployeeAccountInput = z.input<typeof employeeAccountSchema>;
 export function insideZone(
   lat: number,
   lng: number,

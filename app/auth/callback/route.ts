@@ -2,7 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { createServerSupabaseClient } from "@/lib/supabase/server";
 
-const ALLOWED_NEXT = ["/account", "/manage", "/worker", "/reset-password", "/news"];
+const ALLOWED_NEXT = ["/account", "/manage", "/worker", "/staff", "/reset-password", "/news"];
 
 function resolveNext(raw: string | null): string {
   if (!raw || !raw.startsWith("/") || raw.startsWith("//")) {

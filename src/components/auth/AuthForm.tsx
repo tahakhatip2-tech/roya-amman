@@ -13,6 +13,16 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 type Mode = "login" | "signup" | "forgot";
 type Language = "ar" | "en";
 
+function safeNextPath(next: string | null): string | null {
+  if (!next || !next.startsWith("/") || next.startsWith("//") || next.startsWith("/\\")) {
+    return null;
+  }
+  if (next.startsWith("/worker") || next.startsWith("/staff") || next.startsWith("/auth")) {
+    return null;
+  }
+  return next;
+}
+
 function Brand({ t }: { t: (ar: string, en: string) => string }) {
   return (
     <div className="brand">
@@ -55,10 +65,12 @@ export function AuthForm() {
       .limit(1)
       .maybeSingle();
 
+    const requested = safeNextPath(searchParams.get("next"));
+
     if (data?.role === "employee") {
       router.replace("/worker");
     } else if (data?.role) {
-      router.replace("/manage?section=employees");
+      router.replace(requested ?? "/manage?section=employees");
     } else {
       router.replace("/news");
     }
@@ -97,6 +109,7 @@ export function AuthForm() {
       z.email().parse(email);
       const supabase = getBrowserSupabase();
       const origin = window.location.origin;
+      const callbackNext = encodeURIComponent(safeNextPath(searchParams.get("next")) ?? "/account");
 
       if (mode === "forgot") {
         const { error: resetError } = await supabase.auth.resetPasswordForEmail(email, {
@@ -115,7 +128,7 @@ export function AuthForm() {
           email,
           password,
           options: {
-            emailRedirectTo: `${origin}/auth/callback?next=/account`,
+            emailRedirectTo: `${origin}/auth/callback?next=${callbackNext}`,
             data: { display_name: name },
           },
         });
@@ -165,7 +178,9 @@ export function AuthForm() {
     const { error: oauthError } = await getBrowserSupabase().auth.signInWithOAuth({
       provider,
       options: {
-        redirectTo: `${window.location.origin}/auth/callback?next=/account`,
+        redirectTo: `${window.location.origin}/auth/callback?next=${encodeURIComponent(
+          safeNextPath(searchParams.get("next")) ?? "/account",
+        )}`,
       },
     });
     if (oauthError) setError(oauthError.message);
@@ -182,7 +197,12 @@ export function AuthForm() {
               ? t("استعادة كلمة المرور", "Reset password")
               : t("مرحباً بعودتك", "Welcome back")}
         </h1>
-        <p>{t("منصة إدارة عمليات المدن الذكية", "Smart city operations platform")}</p>
+        <p>
+          {t(
+            "البوابة العامة للمواطنين وإدارة الشركات",
+            "Public portal for citizens and company management",
+          )}
+        </p>
 
         <form onSubmit={submit} className="flex flex-col gap-4">
           {mode === "signup" && (
@@ -287,6 +307,11 @@ export function AuthForm() {
           {mode === "login"
             ? t("ليس لديك حساب؟ إنشاء حساب", "No account? Create one")
             : t("العودة لتسجيل الدخول", "Back to sign in")}
+        </Button>
+        <Button variant="ghost" asChild>
+          <Link href="/staff/login">
+            {t("أنت موظف؟ الدخول إلى بوابة الموظفين", "Employee? Go to the staff portal")}
+          </Link>
         </Button>
         <Button variant="ghost" asChild>
           <Link href="/">{t("استعراض البيئة التجريبية", "View sample environment")}</Link>
