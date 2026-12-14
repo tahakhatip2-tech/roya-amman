@@ -120,7 +120,11 @@ export async function listNewsPosts(input?: NewsListInput): Promise<NewsListResu
   return { posts: fallback, isSample: true };
 }
 
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
 export async function getNewsPostDetail(postId: string): Promise<NewsPostDetailResult | null> {
+  if (!UUID_PATTERN.test(postId)) return null;
+
   const db = createPublicNewsClient();
 
   const { data: post, error } = await db
