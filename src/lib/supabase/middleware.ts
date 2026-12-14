@@ -12,6 +12,14 @@ function isProtectedPath(pathname: string): boolean {
   );
 }
 
+function withSessionCookies(response: NextResponse, target: NextResponse): NextResponse {
+  for (const cookie of response.cookies.getAll()) {
+    const { name, value, ...options } = cookie;
+    target.cookies.set(name, value, options);
+  }
+  return target;
+}
+
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
   const { url, key } = getSupabasePublicEnv();
@@ -43,14 +51,14 @@ export async function updateSession(request: NextRequest) {
     redirectUrl.pathname = "/auth";
     redirectUrl.search = "";
     redirectUrl.searchParams.set("next", `${pathname}${search}`);
-    return NextResponse.redirect(redirectUrl);
+    return withSessionCookies(response, NextResponse.redirect(redirectUrl));
   }
 
   if (user && pathname === "/auth") {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/account";
     redirectUrl.search = "";
-    return NextResponse.redirect(redirectUrl);
+    return withSessionCookies(response, NextResponse.redirect(redirectUrl));
   }
 
   return response;
