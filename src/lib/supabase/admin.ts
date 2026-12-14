@@ -8,10 +8,18 @@ import { createSupabaseFetch } from "./fetch";
 
 export function createAdminSupabaseClient() {
   const { url } = getSupabaseServerEnv();
-  const key = process.env["SUPABASE_SERVICE_ROLE_KEY"];
+  const key = process.env["SUPABASE_SECRET_KEY"] ?? process.env["SUPABASE_SERVICE_ROLE_KEY"];
 
   if (!key) {
-    throw new Error("Missing Supabase environment variable: SUPABASE_SERVICE_ROLE_KEY");
+    throw new Error(
+      "Missing Supabase environment variable: SUPABASE_SECRET_KEY or SUPABASE_SERVICE_ROLE_KEY",
+    );
+  }
+
+  if (key.startsWith("sb_publishable_")) {
+    throw new Error(
+      "Supabase admin operations require a secret key; SUPABASE_SECRET_KEY must not contain a publishable key",
+    );
   }
 
   return createClient<Database>(url, key, {
