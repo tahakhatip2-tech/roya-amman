@@ -16,6 +16,7 @@ dist-ssr
 .tanstack/**
 .nitro
 *.local
+*.local.md
 
 # Environment (never commit secrets)
 .env

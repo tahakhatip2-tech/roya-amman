@@ -1,0 +1,1 @@
+DROP POLICY own_roles ON public.user_roles; CREATE POLICY own_or_manager_roles ON public.user_roles FOR SELECT TO authenticated USING(user_id=(select auth.uid()) OR public.can_manage(workspace_id)); CREATE INDEX employee_workspace_user_idx ON public.employees(workspace_id,user_id);

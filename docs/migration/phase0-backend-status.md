@@ -58,3 +58,21 @@ not recoverable from the live database in this state.
    the outage and data loss risk are accepted explicitly.
 
 No production schema changes have been made.
+
+## Resolution (2026-12-14)
+
+- The old project was cancelled by the owner. Decision #2 was taken: rebuild on a
+  fresh project instead of restoring the old one.
+- New project ref: `jjycovieufpjvglhuphl` (region `ap-southeast-1`), reached via
+  the session pooler.
+- The ordered migration history `0000`–`0005` was applied to the empty database:
+  operations foundation, profiles/attendance, team access, shift-scoped GPS,
+  news/complaints, and storage/news seed.
+- `supabase/migrations` is now the canonical history for the new project; the
+  original Drizzle files in `drizzle/migrations` are kept for provenance.
+- `src/integrations/supabase/types.ts` was regenerated from the new database and
+  now includes news, complaints, profiles, attendance and GPS tables.
+- Connection details live only in untracked files (`.env`,
+  `docs/migration/new-database.local.md`).
+- Outstanding: add the new publishable/anon and service-role keys, and configure
+  Auth Site URL + `/auth/callback` redirect in the new project dashboard.
