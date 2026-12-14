@@ -1,8 +1,80 @@
-import { describe,it,expect } from 'vitest';
-import { attendanceAllowed, insideZone, netWeight } from './domain';
-const zone={latitude:31.9539,longitude:35.9106,radius_m:500};
-describe('Attendance rules',()=>{
- it('requires the location to be inside the assigned 500 metre zone',()=>{expect(insideZone(31.9539,35.9106,zone)).toBe(true);expect(insideZone(31.9739,35.9106,zone)).toBe(false);});
- it('rejects location accuracy greater than 100 metres',()=>{expect(attendanceAllowed(31.9539,35.9106,101,zone)).toBe(false);expect(attendanceAllowed(31.9539,35.9106,100,zone)).toBe(true);});
+import { describe, it, expect } from "vitest";
+
+import {
+  attendanceAllowed,
+  attendanceSchema,
+  insideZone,
+  netWeight,
+  recordSchema,
+  sectionSchema,
+} from "./domain";
+
+const zone = { latitude: 31.9539, longitude: 35.9106, radius_m: 500 };
+
+describe("Attendance rules", () => {
+  it("requires the location to be inside the assigned 500 metre zone", () => {
+    expect(insideZone(31.9539, 35.9106, zone)).toBe(true);
+    expect(insideZone(31.9739, 35.9106, zone)).toBe(false);
+  });
+
+  it("rejects location accuracy greater than 100 metres", () => {
+    expect(attendanceAllowed(31.9539, 35.9106, 101, zone)).toBe(false);
+    expect(attendanceAllowed(31.9539, 35.9106, 100, zone)).toBe(true);
+    expect(attendanceAllowed(31.9539, 35.9106, -1, zone)).toBe(false);
+  });
+
+  it("only accepts jpeg camera captures within GPS bounds", () => {
+    const valid = {
+      latitude: 31.9539,
+      longitude: 35.9106,
+      accuracy: 25,
+      type: "check_in",
+      photo: "data:image/jpeg;base64,AAAA",
+    };
+    expect(attendanceSchema.safeParse(valid).success).toBe(true);
+    expect(
+      attendanceSchema.safeParse({ ...valid, photo: "data:image/png;base64,AAAA" }).success,
+    ).toBe(false);
+    expect(attendanceSchema.safeParse({ ...valid, type: "break" }).success).toBe(false);
+    expect(attendanceSchema.safeParse({ ...valid, accuracy: 101 }).success).toBe(false);
+    expect(attendanceSchema.safeParse({ ...valid, latitude: 91 }).success).toBe(false);
+  });
 });
-describe('Weighbridge rule',()=>{it('subtracts tare from gross weight',()=>{expect(netWeight(18000,11000)).toBe(7000);expect(()=>netWeight(5000,6000)).toThrow();});});
+
+describe("Weighbridge rule", () => {
+  it("subtracts tare from gross weight", () => {
+    expect(netWeight(18000, 11000)).toBe(7000);
+    expect(() => netWeight(5000, 6000)).toThrow();
+    expect(() => netWeight(Number.NaN, 1000)).toThrow();
+  });
+});
+
+describe("Record validation", () => {
+  it("applies safe defaults and trims names", () => {
+    const parsed = recordSchema.parse({ entity: "cities", name: "  Amman  " });
+    expect(parsed.name).toBe("Amman");
+    expect(parsed.code).toBe("");
+    expect(parsed.radius_m).toBe(500);
+    expect(parsed.latitude).toBe(31.9539);
+    expect(parsed.longitude).toBe(35.9106);
+  });
+
+  it("coerces numeric strings and rejects unknown entities", () => {
+    const parsed = recordSchema.parse({
+      entity: "zones",
+      name: "Zone A",
+      latitude: "31.9",
+      radius_m: "750",
+    });
+    expect(parsed.latitude).toBe(31.9);
+    expect(parsed.radius_m).toBe(750);
+    expect(recordSchema.safeParse({ entity: "workspaces", name: "Nope" }).success).toBe(false);
+    expect(recordSchema.safeParse({ entity: "cities", name: "A" }).success).toBe(false);
+  });
+
+  it("only allows known navigation sections", () => {
+    expect(sectionSchema.safeParse("dashboard").success).toBe(true);
+    expect(sectionSchema.safeParse("attendance").success).toBe(true);
+    expect(sectionSchema.safeParse("home").success).toBe(false);
+  });
+});
