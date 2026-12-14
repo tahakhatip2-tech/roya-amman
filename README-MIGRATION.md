@@ -32,6 +32,7 @@
 ### 2) المصادقة والجلسات
 
 - [x] `@supabase/ssr` لجلسات الكوكيز على الخادم والمتصفح (`server.ts` / `browser.ts`).
+- [x] دعم المفتاح السري الجديد `sb_secret_` في عمليات الإدارة فقط، مع `server-only` ورفض استخدام مفتاح عام مكانه.
 - [x] حماية المسارات: إعادة توجيه غير المسجلين إلى `/auth?next=...`، وتحويل المسجلين من `/auth` إلى `/account`.
 - [x] Route Handler لـ `/auth/callback` مع قائمة مسارات رجوع مسموحة فقط (منع Open Redirect).
 - [x] إصلاح الحفاظ على كوكيز الجلسة المُحدّثة أثناء إعادات توجيه الـ middleware.
@@ -70,7 +71,7 @@
 - [x] `npx tsc --noEmit` و`npx tsc -p tsconfig.next.json --noEmit`: بدون أخطاء.
 - [x] `npx next build`: ناجح (كل المسارات الديناميكية المطلوبة).
 - [x] `npm run build` (Vite للقديم): ناجح، والتطبيق القديم ما زال قابلاً للتشغيل.
-- [x] `npm run test`: 15 اختباراً في 4 ملفات، كلها ناجحة (تحقق الحضور/النطاق/الأوزان/الشكاوى/الأخبار/التوجيه).
+- [x] `npm run test`: 24 اختباراً في 6 ملفات، كلها ناجحة (تحقق الحضور/النطاق/الأوزان/الشكاوى/الأخبار/التوجيه/مفاتيح Supabase الحديثة).
 - [x] ESLint على الملفات الجديدة فقط: 0 أخطاء (تحذيرات `react-refresh` مقبولة).
 - [x] تحقق زمن التشغيل المتاح دون قاعدة بيانات: `/auth` يعيد 200، ومسار وحدة غير صالح يعيد 404.
 
@@ -88,16 +89,19 @@ eacb664 feat(ui): port public platform shell, dashboard, records and attendance
 696319b test(domain): cover attendance, records, complaints and news validation
 de1c5c1 fix(auth): preserve refreshed session cookies across middleware redirects
 4db6dbb chore(agents): record next dev agent rules block
+7197668 feat(auth): support new Supabase secret key and guard public key usage
 ```
 
 ## ما لم يتم إنجازه بعد
 
-### أ) الحاجز الحالي (يمنع أي تحقق حي)
+### أ) البيئة (بانتظار إضافة القيم)
 
-- [ ] **مفاتيح API صحيحة للمشروع الجديد.** المفتاح الموجود في `.env` صحيح الشكل لكنه يعيد `401 Invalid API key` لهذا المشروع، لذا تفشل كل الصفحات المرتبطة بقاعدة البيانات (مثل `/` و`/news`) في زمن التشغيل.
-- [ ] إضافة `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` الصحيح و`SUPABASE_SERVICE_ROLE_KEY` في `.env` (الملف غير متتبع في Git).
+- [ ] تم إنشاء مشروع Supabase الجديد واستلام إعداداته، ولم تُضف قيمه إلى `.env` بعد (سيضيفها صاحب المشروع).
+- [ ] إضافة `NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` و`SUPABASE_SECRET_KEY` في `.env` (الملف غير متتبع في Git)، ثم إعادة تشغيل الخادم.
 - [ ] ضبط Auth URL Configuration في لوحة Supabase: Site URL = `http://localhost:3000`، وRedirect = `http://localhost:3000/auth/callback`.
-- ملاحظة: `SUPABASE_SERVICE_ROLE_KEY` لازمة خصوصاً لتعيين حساب موظف عبر `assignAccount` (استخدام Admin API للبحث عن المستخدم بالبريد).
+- ملاحظة: `SUPABASE_SECRET_KEY` هو المفتاح السري الجديد (`sb_secret_`) ويُقرأ على الخادم فقط؛ `SUPABASE_SERVICE_ROLE_KEY` مدعوم كبديل قديم.
+- ملاحظة: `SUPABASE_SECRET_KEY` لازمة خصوصاً لتعيين حساب موظف عبر `assignAccount` (استخدام Admin API للبحث عن المستخدم بالبريد).
+- ملاحظة: الكود يرفض تشغيل العميل العام إذا وُضع مفتاح `sb_secret_` في متغير `NEXT_PUBLIC_*`.
 
 ### ب) الاختبارات الحية والمتكاملة
 
@@ -137,9 +141,12 @@ de1c5c1 fix(auth): preserve refreshed session cookies across middleware redirect
 | المتغير | الاستخدام |
 | --- | --- |
 | `NEXT_PUBLIC_SUPABASE_URL` | رابط مشروع Supabase (المتصفح والخادم) |
-| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | المفتاح العام للمتصفح |
-| `SUPABASE_SERVICE_ROLE_KEY` | مفتاح الخادم فقط، لعمليات الإدارة |
+| `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` | المفتاح العام الحديث `sb_publishable_` للمتصفح |
+| `SUPABASE_SECRET_KEY` | مفتاح الخادم السري الحديث `sb_secret_` لعمليات الإدارة فقط |
+| `SUPABASE_SERVICE_ROLE_KEY` | بديل قديم (JWT `service_role`) يُستخدم فقط إن لم يوجد `SUPABASE_SECRET_KEY` |
+| `SUPABASE_URL` / `SUPABASE_PUBLISHABLE_KEY` | بدائل خادمية اختيارية إن لم تتوفر متغيرات `NEXT_PUBLIC_*` |
 | `SUPABASE_DB_URL` | اتصال الهجرات وفحص قاعدة البيانات (لا يُستخدم في التطبيق وقت التشغيل) |
+| `VITE_SUPABASE_URL` / `VITE_SUPABASE_PUBLISHABLE_KEY` | لتطبيق TanStack/Vite القديم فقط أثناء المقارنة |
 
 ### الأوامر
 
@@ -166,7 +173,7 @@ npm run test        # اختبارات Vitest
 
 ## الخطوة التالية
 
-1. إضافة المفتاحين الصحيحين وضبط Auth URL (القسم أعلاه).
+1. إضافة `NEXT_PUBLIC_SUPABASE_URL` و`NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` و`SUPABASE_SECRET_KEY` إلى `.env` وضبط Auth URL (القسم أعلاه).
 2. إعادة تشغيل `npm run dev:next`.
 3. تنفيذ تحقق حي شامل: تسجيل الدخول، إنشاء شركة، CRUD، الحضور، الشكاوى، الإعجاب والتعليق، عزل المستأجرين.
 4. إعداد Playwright وتغطية المسارات والأدوار، ثم بدء إزالة تطبيق TanStack القديم.
