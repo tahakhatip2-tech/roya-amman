@@ -401,7 +401,7 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
         <Button onClick={() => void startAdd()}>
           <Plus />
           {entity === "employees"
-            ? t("تسجيل موظف وحساب دخول", "Register employee & account")
+            ? t("إضافة موظف", "Add employee")
             : t("إضافة سجل", "Add record")}
         </Button>
       </PageHeading>
