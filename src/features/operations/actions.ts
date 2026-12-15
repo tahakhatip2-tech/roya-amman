@@ -340,7 +340,12 @@ export async function registerEmployeeWithAccount(input: unknown) {
     .eq("phone", phone)
     .limit(1)
     .maybeSingle();
-  if (phoneError) throw new Error(phoneError.message);
+  if (phoneError) {
+    if (/column .*phone.* does not exist|employees\.phone/i.test(phoneError.message)) {
+      throw new Error("قاعدة البيانات غير محدّثة: طبّق الهجرة 0006_employee_accounts.sql أولاً");
+    }
+    throw new Error(phoneError.message);
+  }
   if (existingPhone) throw new Error("رقم الهاتف مسجّل مسبقاً");
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
@@ -352,7 +357,9 @@ export async function registerEmployeeWithAccount(input: unknown) {
   if (createError || !created.user) {
     const message = createError?.message ?? "";
     if (/already|registered|exists/i.test(message)) {
-      throw new Error("رقم الهاتف مسجّل مسبقاً");
+      throw new Error(
+        "يوجد حساب دخول سابق لهذا الرقم دون سجل موظف (محاولة فاشلة سابقة). احذفه من Authentication ثم أعد المحاولة",
+      );
     }
     throw new Error(message || "تعذر إنشاء حساب الدخول");
   }
@@ -415,7 +422,6 @@ export async function registerEmployeeWithAccount(input: unknown) {
       password: data.password,
     };
   } catch (error) {
-    await admin.auth.admin.deleteUser(newUserId).catch(() => {});
     if (createdZoneId) {
       await supabase
         .from("cleaning_zones")
@@ -423,6 +429,9 @@ export async function registerEmployeeWithAccount(input: unknown) {
         .eq("id", createdZoneId)
         .eq("workspace_id", membership.workspaceId);
     }
+    await admin.from("employees").delete().eq("user_id", newUserId);
+    await admin.from("user_roles").delete().eq("user_id", newUserId);
+    await admin.auth.admin.deleteUser(newUserId).catch(() => {});
     throw error;
   }
 }
