@@ -5,10 +5,11 @@ import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { Database } from '@/integrations/supabase/types';
 import { DEMO_WORKSPACE, summarySchema, recordSchema, attendanceSchema, attendanceAllowed, type PlatformData } from './domain';
 async function loadData(db:SupabaseClient<Database>,w:string,name:string,demo:boolean):Promise<PlatformData> {
- const [employees,cities,zones,vehicles,routes,facilities,waste,alerts,summary]=await Promise.all([
+ const [employees,cities,zones,jobTitles,vehicles,routes,facilities,waste,alerts,summary]=await Promise.all([
  db.from('employees').select('*').eq('workspace_id',w).order('employee_code').limit(200),
  db.from('cities').select('*').eq('workspace_id',w).order('name').limit(100),
  db.from('cleaning_zones').select('*').eq('workspace_id',w).order('name').limit(200),
+ db.from('job_titles').select('*').order('name').limit(200),
  db.from('vehicles').select('*').eq('workspace_id',w).order('plate_number').limit(200),
  db.from('assigned_routes').select('*').eq('workspace_id',w).order('name').limit(100),
  db.from('landfill_facilities').select('*').eq('workspace_id',w).order('name').limit(100),
@@ -16,8 +17,8 @@ async function loadData(db:SupabaseClient<Database>,w:string,name:string,demo:bo
  db.from('notifications').select('*').eq('workspace_id',w).order('created_at',{ascending:false}).limit(50),
  db.rpc('operational_summary',{w}),
  ]);
- for(const result of [employees,cities,zones,vehicles,routes,facilities,waste,alerts,summary]) if(result.error) throw new Error(result.error.message);
- return {workspaceId:w,workspaceName:name,demo,employees:employees.data??[],cities:cities.data??[],zones:zones.data??[],vehicles:vehicles.data??[],routes:routes.data??[],facilities:facilities.data??[],waste:waste.data??[],alerts:alerts.data??[],summary:summarySchema.parse(summary.data)};
+ for(const result of [employees,cities,zones,jobTitles,vehicles,routes,facilities,waste,alerts,summary]) if(result.error) throw new Error(result.error.message);
+ return {workspaceId:w,workspaceName:name,demo,employees:employees.data??[],cities:cities.data??[],zones:zones.data??[],jobTitles:jobTitles.data??[],vehicles:vehicles.data??[],routes:routes.data??[],facilities:facilities.data??[],waste:waste.data??[],alerts:alerts.data??[],summary:summarySchema.parse(summary.data)};
 }
 export const getDemoData=createServerFn({method:'GET'}).handler(async()=>{
  const url=process.env['SUPABASE_URL'];const key=process.env['SUPABASE_PUBLISHABLE_KEY'];if(!url||!key) throw new Error('Cloud configuration unavailable');

@@ -6,7 +6,13 @@ import { z } from "zod";
 import { getAuthContext } from "@/lib/auth/context";
 import { normalizePhone, phoneToLoginEmail } from "@/lib/auth/login-email";
 import { createAdminSupabaseClient } from "@/lib/supabase/admin";
-import { attendanceAllowed, attendanceSchema, employeeAccountSchema, recordSchema } from "./domain";
+import {
+  attendanceAllowed,
+  attendanceSchema,
+  employeeAccountSchema,
+  jobTitleSchema,
+  recordSchema,
+} from "./domain";
 import { getManagedWorkspace } from "./data";
 
 function revalidateOperations() {
@@ -37,6 +43,7 @@ export async function saveRecord(input: unknown) {
           full_name: data.name,
           employee_code: data.code,
           job_title: data.job_title || "عامل نظافة",
+          job_title_id: data.job_title_id || null,
           city_id: data.city_id || null,
           zone_id: data.zone_id || null,
           status,
@@ -136,6 +143,51 @@ export async function deleteRecord(input: unknown) {
     .delete()
     .eq("id", data.id)
     .eq("workspace_id", membership.workspaceId);
+
+  if (error) throw new Error(error.message);
+  revalidateOperations();
+  return { success: true };
+}
+
+export async function createJobTitle(input: unknown) {
+  const data = jobTitleSchema.parse(input);
+  const { supabase, user } = await getAuthContext();
+  await getManagedWorkspace(supabase, user.id);
+
+  const { data: created, error } = await supabase
+    .from("job_titles")
+    .insert({ name: data.name, code: data.code })
+    .select("*")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") throw new Error("هذا المسمى الوظيفي موجود مسبقاً");
+    throw new Error(error.message);
+  }
+
+  revalidateOperations();
+  return created;
+}
+
+export async function setJobTitleActive(input: unknown) {
+  const data = z.object({ id: z.uuid(), is_active: z.boolean() }).parse(input);
+  const { supabase, user } = await getAuthContext();
+  await getManagedWorkspace(supabase, user.id);
+
+  if (!data.is_active) {
+    const { data: remaining } = await supabase
+      .from("job_titles")
+      .select("id")
+      .eq("is_active", true)
+      .neq("id", data.id)
+      .limit(1);
+    if (!remaining?.length) throw new Error("يجب الإبقاء على مسمى وظيفي نشط واحد على الأقل");
+  }
+
+  const { error } = await supabase
+    .from("job_titles")
+    .update({ is_active: data.is_active })
+    .eq("id", data.id);
 
   if (error) throw new Error(error.message);
   revalidateOperations();
@@ -348,6 +400,19 @@ export async function registerEmployeeWithAccount(input: unknown) {
   }
   if (existingPhone) throw new Error("رقم الهاتف مسجّل مسبقاً");
 
+  const jobTitleId = data.job_title_id || null;
+  let jobTitleName = data.job_title || "عامل نظافة";
+  if (jobTitleId) {
+    const { data: title, error: titleError } = await supabase
+      .from("job_titles")
+      .select("name, is_active")
+      .eq("id", jobTitleId)
+      .maybeSingle();
+    if (titleError) throw new Error(titleError.message);
+    if (!title || !title.is_active) throw new Error("المسمى الوظيفي غير صالح أو مؤرشف");
+    jobTitleName = title.name;
+  }
+
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: loginEmail,
     password: data.password,
@@ -402,7 +467,8 @@ export async function registerEmployeeWithAccount(input: unknown) {
         user_id: newUserId,
         employee_code: employeeCode,
         full_name: data.name,
-        job_title: data.job_title || "عامل نظافة",
+        job_title: jobTitleName,
+        job_title_id: jobTitleId,
         city_id: data.city_id || null,
         zone_id: zoneId,
         status: "off_duty",

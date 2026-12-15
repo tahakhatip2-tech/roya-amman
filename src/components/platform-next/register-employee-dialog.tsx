@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { toast } from "sonner";
-import { Copy, Save } from "lucide-react";
+import { Copy, Plus, Save } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import type { PlatformData } from "@/features/operations/domain";
+import type { JobTitle, PlatformData } from "@/features/operations/domain";
 import { registerEmployeeWithAccount } from "@/features/operations/actions";
 import { useText } from "./providers";
+import { JobTitleDialog } from "./job-title-dialog";
 import { WorkLocationPicker, type WorkLocation } from "./work-location-picker";
 
 type CreatedCredentials = { phone: string; password: string };
@@ -29,6 +30,9 @@ export function RegisterEmployeeDialog({
   const [city, setCity] = useState(data.cities[0]?.id ?? "");
   const [mode, setMode] = useState<"new" | "existing">("new");
   const [zoneId, setZoneId] = useState("");
+  const [titleOptions, setTitleOptions] = useState<JobTitle[]>(data.jobTitles);
+  const [jobTitleId, setJobTitleId] = useState(data.jobTitles.find((item) => item.is_active)?.id ?? "");
+  const [showTitles, setShowTitles] = useState(false);
   const [location, setLocation] = useState<WorkLocation>({
     latitude: data.cities[0]?.latitude ?? 31.9539,
     longitude: data.cities[0]?.longitude ?? 35.9106,
@@ -77,7 +81,8 @@ export function RegisterEmployeeDialog({
         code: String(form.get("code") ?? ""),
         phone: String(form.get("phone") ?? ""),
         password,
-        job_title: String(form.get("job_title") ?? ""),
+        job_title: "",
+        job_title_id: jobTitleId,
         city_id: city,
         zone_id: mode === "existing" ? zoneId : "",
         new_zone:
@@ -120,7 +125,8 @@ export function RegisterEmployeeDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent dir={t("rtl", "ltr")} className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
         <DialogTitle>
           {created
@@ -188,7 +194,34 @@ export function RegisterEmployeeDialog({
               </label>
               <label className="field">
                 {t("المسمى الوظيفي", "Job title")}
-                <input name="job_title" defaultValue="عامل نظافة" maxLength={80} />
+                <div className="flex gap-2">
+                  <select
+                    name="job_title_id"
+                    className="flex-1"
+                    value={jobTitleId}
+                    onChange={(event) => setJobTitleId(event.target.value)}
+                    required
+                  >
+                    <option value="">{t("اختر المسمى", "Select a title")}</option>
+                    {titleOptions
+                      .filter((item) => item.is_active || item.id === jobTitleId)
+                      .map((item) => (
+                        <option value={item.id} key={item.id}>
+                          {item.name}
+                        </option>
+                      ))}
+                  </select>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="icon"
+                    title={t("إضافة مسمى وظيفي", "Add a job title")}
+                    aria-label={t("إضافة مسمى وظيفي", "Add a job title")}
+                    onClick={() => setShowTitles(true)}
+                  >
+                    <Plus size={14} />
+                  </Button>
+                </div>
               </label>
               <label className="field">
                 {t("رقم الهاتف", "Phone number")}
@@ -317,6 +350,18 @@ export function RegisterEmployeeDialog({
           </form>
         )}
       </DialogContent>
-    </Dialog>
+      </Dialog>
+      {showTitles && (
+        <JobTitleDialog
+          titles={titleOptions}
+          onClose={() => setShowTitles(false)}
+          onCreated={(created) => {
+            setTitleOptions((prev) => [...prev, created]);
+            setJobTitleId(created.id);
+          }}
+          onChanged={() => void onSaved()}
+        />
+      )}
+    </>
   );
 }

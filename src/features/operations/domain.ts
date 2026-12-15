@@ -5,6 +5,7 @@ export const DEMO_WORKSPACE = "00000000-0000-0000-0000-000000000001";
 type Row<T extends keyof Database["public"]["Tables"]> = Database["public"]["Tables"][T]["Row"];
 export type Employee = Row<"employees">;
 export type Zone = Row<"cleaning_zones">;
+export type JobTitle = Row<"job_titles">;
 export type PlatformData = {
   workspaceId: string;
   workspaceName: string;
@@ -12,6 +13,7 @@ export type PlatformData = {
   employees: Employee[];
   cities: Row<"cities">[];
   zones: Zone[];
+  jobTitles: JobTitle[];
   vehicles: Row<"vehicles">[];
   routes: Row<"assigned_routes">[];
   facilities: Row<"landfill_facilities">[];
@@ -69,17 +71,24 @@ export const recordSchema = z.object({
   zone_id: z.string().default(""),
   status: z.string().default(""),
   job_title: z.string().max(80).default(""),
+  job_title_id: z.string().default(""),
   latitude: z.coerce.number().min(-90).max(90).default(31.9539),
   longitude: z.coerce.number().min(-180).max(180).default(35.9106),
   radius_m: z.coerce.number().int().positive().max(50000).default(500),
 });
 export type RecordInput = z.input<typeof recordSchema>;
+export const jobTitleSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  code: z.string().trim().max(40).default(""),
+});
+export type JobTitleInput = z.input<typeof jobTitleSchema>;
 export const employeeAccountSchema = z.object({
   name: z.string().trim().min(2).max(120),
   code: z.string().trim().max(40).default(""),
   phone: z.string().trim().min(6).max(32),
   password: z.string().min(8).max(72),
   job_title: z.string().trim().max(80).default(""),
+  job_title_id: z.union([z.uuid(), z.literal("")]).default(""),
   city_id: z.string().default(""),
   zone_id: z.string().default(""),
   new_zone: z

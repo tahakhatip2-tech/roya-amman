@@ -5,6 +5,7 @@ import {
   attendanceSchema,
   employeeAccountSchema,
   insideZone,
+  jobTitleSchema,
   netWeight,
   recordSchema,
   sectionSchema,
@@ -112,5 +113,31 @@ describe("Employee account registration", () => {
       }).success,
     ).toBe(false);
     expect(employeeAccountSchema.safeParse({ ...base, phone: "12" }).success).toBe(false);
+  });
+
+  it("accepts a catalogue job title id or an empty value", () => {
+    expect(
+      employeeAccountSchema.parse({
+        ...base,
+        job_title_id: "00000000-0000-4000-8000-000000000000",
+      }).job_title_id,
+    ).toBe("00000000-0000-4000-8000-000000000000");
+    expect(employeeAccountSchema.parse({ ...base, job_title_id: "" }).job_title_id).toBe("");
+    expect(employeeAccountSchema.safeParse({ ...base, job_title_id: "not-a-uuid" }).success).toBe(
+      false,
+    );
+  });
+});
+
+describe("Job titles", () => {
+  it("trims names and defaults the code", () => {
+    const parsed = jobTitleSchema.parse({ name: "  مدير قسم  " });
+    expect(parsed.name).toBe("مدير قسم");
+    expect(parsed.code).toBe("");
+  });
+
+  it("rejects names outside 2-80 characters", () => {
+    expect(jobTitleSchema.safeParse({ name: "ا" }).success).toBe(false);
+    expect(jobTitleSchema.safeParse({ name: "ا".repeat(81) }).success).toBe(false);
   });
 });

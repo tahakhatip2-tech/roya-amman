@@ -34,8 +34,18 @@ export async function loadPlatformData(
   workspaceName: string,
   demo: boolean,
 ): Promise<PlatformData> {
-  const [employees, cities, zones, vehicles, routes, facilities, waste, alerts, summary] =
-    await Promise.all([
+  const [
+    employees,
+    cities,
+    zones,
+    jobTitles,
+    vehicles,
+    routes,
+    facilities,
+    waste,
+    alerts,
+    summary,
+  ] = await Promise.all([
       db
         .from("employees")
         .select("*")
@@ -49,6 +59,7 @@ export async function loadPlatformData(
         .eq("workspace_id", workspaceId)
         .order("name")
         .limit(200),
+      db.from("job_titles").select("*").order("name").limit(200),
       db
         .from("vehicles")
         .select("*")
@@ -87,6 +98,7 @@ export async function loadPlatformData(
     employees,
     cities,
     zones,
+    jobTitles,
     vehicles,
     routes,
     facilities,
@@ -104,6 +116,7 @@ export async function loadPlatformData(
     employees: employees.data ?? [],
     cities: cities.data ?? [],
     zones: zones.data ?? [],
+    jobTitles: jobTitles.data ?? [],
     vehicles: vehicles.data ?? [],
     routes: routes.data ?? [],
     facilities: facilities.data ?? [],

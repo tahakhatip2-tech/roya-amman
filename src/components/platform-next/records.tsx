@@ -13,6 +13,7 @@ import {
   Users,
   MapPin,
   Save,
+  BriefcaseBusiness,
 } from "lucide-react";
 import { toast } from "sonner";
 
@@ -24,6 +25,7 @@ import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { useText } from "./providers";
 import { PageHeading } from "./shell";
 import { RegisterEmployeeDialog } from "./register-employee-dialog";
+import { JobTitleDialog } from "./job-title-dialog";
 
 type Entity = "employees" | "cities" | "zones" | "fleet" | "facilities" | "routes";
 
@@ -65,6 +67,7 @@ export function EmployeeTable({
   const [search, setSearch] = useState("");
   const [status, setStatus] = useState("");
   const [city, setCity] = useState("");
+  const [title, setTitle] = useState("");
   const [page, setPage] = useState(0);
   const [ascending, setAscending] = useState(true);
   const pageSize = compact ? 5 : 8;
@@ -73,6 +76,7 @@ export function EmployeeTable({
       (e) =>
         (!status || e.status === status) &&
         (!city || e.city_id === city) &&
+        (!title || e.job_title_id === title) &&
         `${e.full_name} ${e.employee_code} ${e.job_title}`
           .toLowerCase()
           .includes(search.toLowerCase()),
@@ -136,6 +140,24 @@ export function EmployeeTable({
                 {c.name}
               </option>
             ))}
+          </select>
+          <select
+            className="filter-select"
+            aria-label={t("تصفية الموظفين بالمسمى الوظيفي", "Filter employees by job title")}
+            value={title}
+            onChange={(e) => {
+              setTitle(e.target.value);
+              setPage(0);
+            }}
+          >
+            <option value="">{t("جميع المسميات", "All job titles")}</option>
+            {data.jobTitles
+              .filter((item) => item.is_active)
+              .map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.name}
+                </option>
+              ))}
           </select>
         </div>
       )}
@@ -266,6 +288,7 @@ type Item = {
   code: string;
   city_id: string;
   zone_id: string;
+  job_title_id: string;
   status: string;
   job_title: string;
   latitude: number;
@@ -282,12 +305,14 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
   const [page, setPage] = useState(0);
   const [deleting, setDeleting] = useState<string | null>(null);
   const [registering, setRegistering] = useState(false);
+  const [managingTitles, setManagingTitles] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const base = {
     code: "",
     city_id: "",
     zone_id: "",
+    job_title_id: "",
     status: "active",
     job_title: "",
     latitude: 31.9539,
@@ -298,9 +323,13 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
   useEffect(() => {
     if (data.demo || entity !== "employees") return;
     const params = new URLSearchParams(window.location.search);
-    if (params.get("register") !== "employee") return;
-    setRegistering(true);
+    const register = params.get("register") === "employee";
+    const titles = params.get("job-title") === "1";
+    if (!register && !titles) return;
+    if (register) setRegistering(true);
+    if (titles) setManagingTitles(true);
     params.delete("register");
+    params.delete("job-title");
     const query = params.toString();
     window.history.replaceState(
       null,
@@ -309,24 +338,29 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
     );
   }, [data.demo, entity]);
 
+  async function openWorkspace(target: string) {
+    const supabase = getBrowserSupabase();
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
+      router.push(`/auth?next=${encodeURIComponent(target)}`);
+      return;
+    }
+    const { data: roleRow } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", user.id)
+      .limit(1)
+      .maybeSingle();
+    router.push(roleRow?.role === "employee" ? "/worker" : target);
+  }
+
   async function startAdd() {
     if (data.demo) {
-      const target = `/manage?section=${entity}${entity === "employees" ? "&register=employee" : ""}`;
-      const supabase = getBrowserSupabase();
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        router.push(`/auth?next=${encodeURIComponent(target)}`);
-        return;
-      }
-      const { data: roleRow } = await supabase
-        .from("user_roles")
-        .select("role")
-        .eq("user_id", user.id)
-        .limit(1)
-        .maybeSingle();
-      router.push(roleRow?.role === "employee" ? "/worker" : target);
+      await openWorkspace(
+        `/manage?section=${entity}${entity === "employees" ? "&register=employee" : ""}`,
+      );
       return;
     }
     if (entity === "employees") {
@@ -339,6 +373,14 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
       ...base,
       status: entity === "fleet" ? "ready" : "active",
     });
+  }
+
+  async function openTitles() {
+    if (data.demo) {
+      await openWorkspace("/manage?section=employees&job-title=1");
+      return;
+    }
+    setManagingTitles(true);
   }
 
   let items: Item[] = [];
@@ -398,12 +440,20 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
   return (
     <>
       <PageHeading section={entity}>
-        <Button onClick={() => void startAdd()}>
-          <Plus />
-          {entity === "employees"
-            ? t("إضافة موظف", "Add employee")
-            : t("إضافة سجل", "Add record")}
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button onClick={() => void startAdd()}>
+            <Plus />
+            {entity === "employees"
+              ? t("إضافة موظف", "Add employee")
+              : t("إضافة سجل", "Add record")}
+          </Button>
+          {entity === "employees" && (
+            <Button variant="outline" onClick={() => void openTitles()}>
+              <BriefcaseBusiness />
+              {t("إضافة مسمى وظيفي", "Add job title")}
+            </Button>
+          )}
+        </div>
       </PageHeading>
       <section className="panel">
         {entity === "employees" ? (
@@ -419,6 +469,7 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
                       code: e.employee_code,
                       city_id: e.city_id ?? "",
                       zone_id: e.zone_id ?? "",
+                      job_title_id: e.job_title_id ?? "",
                       status: e.status,
                       job_title: e.job_title,
                     }),
@@ -554,6 +605,13 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
           onSaved={refresh}
         />
       )}
+      {managingTitles && (
+        <JobTitleDialog
+          titles={data.jobTitles}
+          onClose={() => setManagingTitles(false)}
+          onChanged={() => void refresh()}
+        />
+      )}
       <Dialog open={!!deleting} onOpenChange={(o) => !o && setDeleting(null)}>
         <DialogContent dir={t("rtl", "ltr")}>
           <DialogTitle>{t("حذف السجل؟", "Delete this record?")}</DialogTitle>
@@ -611,6 +669,7 @@ function RecordDialog({
         zone_id: String(fields["zone_id"] ?? initial.zone_id ?? ""),
         status: String(fields["status"] ?? initial.status ?? ""),
         job_title: String(fields["job_title"] ?? initial.job_title ?? ""),
+        job_title_id: String(fields["job_title_id"] ?? initial.job_title_id ?? ""),
         latitude: Number(fields["latitude"] ?? initial.latitude ?? 31.9539),
         longitude: Number(fields["longitude"] ?? initial.longitude ?? 35.9106),
         radius_m: Number(fields["radius_m"] ?? initial.radius_m ?? 500),
@@ -658,11 +717,24 @@ function RecordDialog({
                 <input name="code" required={entity !== "cities"} defaultValue={initial.code} />
               </label>
             )}
-            {["employees", "fleet"].includes(entity) && (
+            {entity === "employees" && (
               <label className="field">
-                {entity === "employees"
-                  ? t("المسمى الوظيفي", "Job title")
-                  : t("نوع المركبة", "Vehicle category")}
+                {t("المسمى الوظيفي", "Job title")}
+                <select name="job_title_id" defaultValue={initial.job_title_id}>
+                  <option value="">{t("بدون مسمى", "No title")}</option>
+                  {data.jobTitles
+                    .filter((item) => item.is_active || item.id === initial.job_title_id)
+                    .map((item) => (
+                      <option value={item.id} key={item.id}>
+                        {item.name}
+                      </option>
+                    ))}
+                </select>
+              </label>
+            )}
+            {entity === "fleet" && (
+              <label className="field">
+                {t("نوع المركبة", "Vehicle category")}
                 <input name="job_title" defaultValue={initial.job_title} />
               </label>
             )}

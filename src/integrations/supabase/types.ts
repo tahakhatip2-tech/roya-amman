@@ -197,14 +197,14 @@ isOneToOne: false
                   ]
                 },"employees": {
                   Row: {
-                    "city_id": string | null,"created_at": string,"employee_code": string,"employment_date": string,"full_name": string,"id": string,"job_title": string,"phone": string | null,"shift_name": string,"status": string,"user_id": string | null,"workspace_id": string,"zone_id": string | null
+                    "city_id": string | null,"created_at": string,"employee_code": string,"employment_date": string,"full_name": string,"id": string,"job_title": string,"job_title_id": string | null,"phone": string | null,"shift_name": string,"status": string,"user_id": string | null,"workspace_id": string,"zone_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_id"?: string | null,"created_at"?: string,"employee_code": string,"employment_date"?: string,"full_name": string,"id"?: string,"job_title"?: string,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id": string,"zone_id"?: string | null
+                    "city_id"?: string | null,"created_at"?: string,"employee_code": string,"employment_date"?: string,"full_name": string,"id"?: string,"job_title"?: string,"job_title_id"?: string | null,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id": string,"zone_id"?: string | null
                   }
                   Update: {
-                    "city_id"?: string | null,"created_at"?: string,"employee_code"?: string,"employment_date"?: string,"full_name"?: string,"id"?: string,"job_title"?: string,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id"?: string,"zone_id"?: string | null
+                    "city_id"?: string | null,"created_at"?: string,"employee_code"?: string,"employment_date"?: string,"full_name"?: string,"id"?: string,"job_title"?: string,"job_title_id"?: string | null,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id"?: string,"zone_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -212,6 +212,12 @@ isOneToOne: false
       columns: ["city_id"]
 isOneToOne: false
       referencedRelation: "cities"
+      referencedColumns: ["id"]
+    },{
+      foreignKeyName: "employees_job_title_id_fkey"
+      columns: ["job_title_id"]
+isOneToOne: false
+      referencedRelation: "job_titles"
       referencedColumns: ["id"]
     },{
       foreignKeyName: "employees_workspace_id_fkey"
@@ -285,6 +291,18 @@ isOneToOne: false
       referencedColumns: ["id"]
     }
                   ]
+                },"job_titles": {
+                  Row: {
+                    "code": string,"created_at": string,"id": string,"is_active": boolean,"name": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string
+                  }
+                  Update: {
+                    "code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string
+                  }
+                  Relationships: []
                 },"landfill_facilities": {
                   Row: {
                     "capacity_tonnes": number,"created_at": string,"facility_type": string,"id": string,"latitude": number,"longitude": number,"name": string,"workspace_id": string
