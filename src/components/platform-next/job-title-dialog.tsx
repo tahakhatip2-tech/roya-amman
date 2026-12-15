@@ -1,13 +1,15 @@
 "use client";
 
 import { useState } from "react";
-import { Archive, ArchiveRestore, Plus, Tag } from "lucide-react";
+import { Archive, ArchiveRestore, Plus, Settings2, Tag } from "lucide-react";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { JobTitle } from "@/features/operations/domain";
 import { createJobTitle, setJobTitleActive } from "@/features/operations/actions";
+import { defaultJobTitleColor, jobTitleIcon, jobTitleIconOptions } from "./job-title-icon";
+import { JobTitleFieldsDialog } from "./job-title-fields-dialog";
 import { useText } from "./providers";
 
 export function JobTitleDialog({
@@ -25,6 +27,7 @@ export function JobTitleDialog({
   const [items, setItems] = useState<JobTitle[]>(titles);
   const [busy, setBusy] = useState(false);
   const [toggling, setToggling] = useState<string | null>(null);
+  const [editing, setEditing] = useState<JobTitle | null>(null);
   const [error, setError] = useState("");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -35,9 +38,11 @@ export function JobTitleDialog({
     const form = new FormData(event.currentTarget);
     const name = String(form.get("name") ?? "").trim();
     const code = String(form.get("code") ?? "").trim();
+    const color = String(form.get("color") ?? defaultJobTitleColor);
+    const icon = String(form.get("icon") ?? "sparkles");
 
     try {
-      const created = await createJobTitle({ name, code });
+      const created = await createJobTitle({ name, code, color, icon });
       setItems((prev) => [...prev, created].sort((a, b) => a.name.localeCompare(b.name)));
       onCreated?.(created);
       onChanged?.();
@@ -74,7 +79,8 @@ export function JobTitleDialog({
   const activeCount = items.filter((item) => item.is_active).length;
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <>
+      <Dialog open onOpenChange={(open) => !open && onClose()}>
       <DialogContent dir={t("rtl", "ltr")} className="max-h-[90vh] overflow-y-auto sm:max-w-xl">
         <DialogTitle>{t("المسميات الوظيفية", "Job titles")}</DialogTitle>
         <DialogDescription>
@@ -93,6 +99,20 @@ export function JobTitleDialog({
             <label className="field">
               {t("الرمز (اختياري)", "Code (optional)")}
               <input name="code" maxLength={40} dir="ltr" />
+            </label>
+            <label className="field">
+              {t("اللون", "Colour")}
+              <input name="color" type="color" defaultValue={defaultJobTitleColor} />
+            </label>
+            <label className="field">
+              {t("الأيقونة", "Icon")}
+              <select name="icon" defaultValue="sparkles">
+                {jobTitleIconOptions.map((option) => (
+                  <option value={option.key} key={option.key}>
+                    {t(option.ar, option.en)}
+                  </option>
+                ))}
+              </select>
             </label>
           </div>
           {error && (
@@ -126,38 +146,63 @@ export function JobTitleDialog({
                 <tr>
                   <th>{t("المسمى", "Title")}</th>
                   <th>{t("الرمز", "Code")}</th>
+                  <th>{t("الحقول", "Fields")}</th>
                   <th>{t("الحالة", "Status")}</th>
                   <th>{t("الإجراء", "Action")}</th>
                 </tr>
               </thead>
               <tbody>
-                {items.map((title) => (
-                  <tr key={title.id}>
-                    <td>{title.name}</td>
-                    <td>{title.code || "—"}</td>
-                    <td>
-                      <span className={`badge ${title.is_active ? "badge-success" : "badge-info"}`}>
-                        <span className="dot" />
-                        {title.is_active ? t("نشط", "Active") : t("مؤرشف", "Archived")}
-                      </span>
-                    </td>
-                    <td>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        title={
-                          title.is_active
-                            ? t("أرشفة المسمى", "Archive title")
-                            : t("استعادة المسمى", "Restore title")
-                        }
-                        disabled={toggling === title.id}
-                        onClick={() => void toggle(title)}
-                      >
-                        {title.is_active ? <Archive size={14} /> : <ArchiveRestore size={14} />}
-                      </Button>
-                    </td>
-                  </tr>
-                ))}
+                {items.map((title) => {
+                  const Icon = jobTitleIcon(title.icon);
+                  const fieldCount = Array.isArray(title.form_fields) ? title.form_fields.length : 0;
+                  return (
+                    <tr key={title.id}>
+                      <td>
+                        <span className="inline-flex items-center gap-2">
+                          <span className="title-color-chip" style={{ background: title.color }}>
+                            <Icon size={12} />
+                          </span>
+                          {title.name}
+                        </span>
+                      </td>
+                      <td>{title.code || "—"}</td>
+                      <td>{fieldCount}</td>
+                      <td>
+                        <span
+                          className={`badge ${title.is_active ? "badge-success" : "badge-info"}`}
+                        >
+                          <span className="dot" />
+                          {title.is_active ? t("نشط", "Active") : t("مؤرشف", "Archived")}
+                        </span>
+                      </td>
+                      <td>
+                        <div className="flex items-center gap-1">
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title={t("تخصيص الحقول والثيم", "Customize fields and theme")}
+                            onClick={() => setEditing(title)}
+                          >
+                            <Settings2 size={14} />
+                          </Button>
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            title={
+                              title.is_active
+                                ? t("أرشفة المسمى", "Archive title")
+                                : t("استعادة المسمى", "Restore title")
+                            }
+                            disabled={toggling === title.id}
+                            onClick={() => void toggle(title)}
+                          >
+                            {title.is_active ? <Archive size={14} /> : <ArchiveRestore size={14} />}
+                          </Button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
             {!items.length && (
@@ -169,6 +214,17 @@ export function JobTitleDialog({
           </div>
         </div>
       </DialogContent>
-    </Dialog>
+      </Dialog>
+      {editing && (
+        <JobTitleFieldsDialog
+          title={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            setItems((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
+            onChanged?.();
+          }}
+        />
+      )}
+    </>
   );
 }

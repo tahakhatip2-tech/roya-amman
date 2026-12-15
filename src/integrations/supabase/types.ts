@@ -197,14 +197,14 @@ isOneToOne: false
                   ]
                 },"employees": {
                   Row: {
-                    "city_id": string | null,"created_at": string,"employee_code": string,"employment_date": string,"full_name": string,"id": string,"job_title": string,"job_title_id": string | null,"phone": string | null,"shift_name": string,"status": string,"user_id": string | null,"workspace_id": string,"zone_id": string | null
+                    "city_id": string | null,"created_at": string,"details": Json,"employee_code": string,"employment_date": string,"full_name": string,"id": string,"job_title": string,"job_title_id": string | null,"phone": string | null,"shift_name": string,"status": string,"user_id": string | null,"workspace_id": string,"zone_id": string | null
                   }
                   ComputedFields: never
                   Insert: {
-                    "city_id"?: string | null,"created_at"?: string,"employee_code": string,"employment_date"?: string,"full_name": string,"id"?: string,"job_title"?: string,"job_title_id"?: string | null,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id": string,"zone_id"?: string | null
+                    "city_id"?: string | null,"created_at"?: string,"details"?: Json,"employee_code": string,"employment_date"?: string,"full_name": string,"id"?: string,"job_title"?: string,"job_title_id"?: string | null,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id": string,"zone_id"?: string | null
                   }
                   Update: {
-                    "city_id"?: string | null,"created_at"?: string,"employee_code"?: string,"employment_date"?: string,"full_name"?: string,"id"?: string,"job_title"?: string,"job_title_id"?: string | null,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id"?: string,"zone_id"?: string | null
+                    "city_id"?: string | null,"created_at"?: string,"details"?: Json,"employee_code"?: string,"employment_date"?: string,"full_name"?: string,"id"?: string,"job_title"?: string,"job_title_id"?: string | null,"phone"?: string | null,"shift_name"?: string,"status"?: string,"user_id"?: string | null,"workspace_id"?: string,"zone_id"?: string | null
                   }
                   Relationships: [
                     {
@@ -293,14 +293,14 @@ isOneToOne: false
                   ]
                 },"job_titles": {
                   Row: {
-                    "code": string,"created_at": string,"id": string,"is_active": boolean,"name": string
+                    "code": string,"color": string,"created_at": string,"form_fields": Json,"icon": string,"id": string,"is_active": boolean,"name": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name": string
+                    "code"?: string,"color"?: string,"created_at"?: string,"form_fields"?: Json,"icon"?: string,"id"?: string,"is_active"?: boolean,"name": string
                   }
                   Update: {
-                    "code"?: string,"created_at"?: string,"id"?: string,"is_active"?: boolean,"name"?: string
+                    "code"?: string,"color"?: string,"created_at"?: string,"form_fields"?: Json,"icon"?: string,"id"?: string,"is_active"?: boolean,"name"?: string
                   }
                   Relationships: []
                 },"landfill_facilities": {

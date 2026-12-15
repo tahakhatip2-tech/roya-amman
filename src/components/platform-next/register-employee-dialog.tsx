@@ -7,7 +7,12 @@ import { Copy, Plus, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import type { JobTitle, PlatformData } from "@/features/operations/domain";
+import { jobFieldsSchema } from "@/features/operations/domain";
 import { registerEmployeeWithAccount } from "@/features/operations/actions";
+import { collectJobDetails } from "@/features/operations/detail-form";
+import { DynamicFields } from "./dynamic-fields";
+import { jobTitleIcon } from "./job-title-icon";
+import { JobTitleSlider } from "./job-title-slider";
 import { useText } from "./providers";
 import { JobTitleDialog } from "./job-title-dialog";
 import { WorkLocationPicker, type WorkLocation } from "./work-location-picker";
@@ -40,6 +45,11 @@ export function RegisterEmployeeDialog({
   });
 
   const cityZones = data.zones.filter((zone) => !city || zone.city_id === city);
+  const selectedTitle = titleOptions.find((item) => item.id === jobTitleId);
+  const parsedFields = jobFieldsSchema.safeParse(selectedTitle?.form_fields ?? []);
+  const detailFields = parsedFields.success ? parsedFields.data : [];
+  const accent = selectedTitle?.color || "#16a34a";
+  const SelectedIcon = jobTitleIcon(selectedTitle?.icon ?? "sparkles");
 
   function changeCity(next: string) {
     setCity(next);
@@ -83,6 +93,7 @@ export function RegisterEmployeeDialog({
         password,
         job_title: "",
         job_title_id: jobTitleId,
+        details: collectJobDetails(form),
         city_id: city,
         zone_id: mode === "existing" ? zoneId : "",
         new_zone:
@@ -127,8 +138,17 @@ export function RegisterEmployeeDialog({
   return (
     <>
       <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent dir={t("rtl", "ltr")} className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-        <DialogTitle>
+      <DialogContent
+        dir={t("rtl", "ltr")}
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
+        style={{ borderColor: `${accent}66` }}
+      >
+        <DialogTitle className="flex items-center gap-2">
+          {!created && (
+            <span className="title-color-chip" style={{ background: accent }}>
+              <SelectedIcon size={14} />
+            </span>
+          )}
           {created
             ? t("تم إنشاء حساب الموظف", "Employee account created")
             : t("تسجيل موظف جديد", "Register a new employee")}
@@ -144,6 +164,40 @@ export function RegisterEmployeeDialog({
                 "Create the employee, set their work zone on the map, and a login account is created automatically.",
               )}
         </DialogDescription>
+
+        {!created && (
+          <div className="job-title-picker">
+            <div className="job-title-picker-head">
+              <span>{t("اختر المسمى الوظيفي", "Choose a job title")}</span>
+              <Button type="button" variant="outline" size="sm" onClick={() => setShowTitles(true)}>
+                <Plus size={14} />
+                {t("مسمى جديد", "New title")}
+              </Button>
+            </div>
+            <JobTitleSlider titles={titleOptions} value={jobTitleId} onChange={setJobTitleId} />
+            {selectedTitle && (
+              <div className="job-title-selected" style={{ borderColor: `${accent}59` }}>
+                <span className="title-color-chip" style={{ background: accent }}>
+                  <SelectedIcon size={14} />
+                </span>
+                <div>
+                  <b>{selectedTitle.name}</b>
+                  <p>
+                    {detailFields.length
+                      ? t(
+                          `سيتم عرض ${detailFields.length} حقول خاصة بهذا المسمى في النموذج`,
+                          `${detailFields.length} title-specific fields will be shown`,
+                        )
+                      : t(
+                          "لا توجد حقول إضافية لهذا المسمى، يمكنك إضافتها من تخصيص المسمى",
+                          "No extra fields for this title yet; add them from title customization",
+                        )}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
 
         {created ? (
           <div className="flex flex-col gap-4">
@@ -191,37 +245,6 @@ export function RegisterEmployeeDialog({
                   maxLength={40}
                   placeholder={t("تلقائي إن تُرك فارغاً", "Auto if blank")}
                 />
-              </label>
-              <label className="field">
-                {t("المسمى الوظيفي", "Job title")}
-                <div className="flex gap-2">
-                  <select
-                    name="job_title_id"
-                    className="flex-1"
-                    value={jobTitleId}
-                    onChange={(event) => setJobTitleId(event.target.value)}
-                    required
-                  >
-                    <option value="">{t("اختر المسمى", "Select a title")}</option>
-                    {titleOptions
-                      .filter((item) => item.is_active || item.id === jobTitleId)
-                      .map((item) => (
-                        <option value={item.id} key={item.id}>
-                          {item.name}
-                        </option>
-                      ))}
-                  </select>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="icon"
-                    title={t("إضافة مسمى وظيفي", "Add a job title")}
-                    aria-label={t("إضافة مسمى وظيفي", "Add a job title")}
-                    onClick={() => setShowTitles(true)}
-                  >
-                    <Plus size={14} />
-                  </Button>
-                </div>
               </label>
               <label className="field">
                 {t("رقم الهاتف", "Phone number")}
@@ -285,6 +308,8 @@ export function RegisterEmployeeDialog({
                 </select>
               </label>
             </div>
+
+            <DynamicFields key={jobTitleId} fields={detailFields} accent={accent} />
 
             {mode === "existing" ? (
               <label className="field">

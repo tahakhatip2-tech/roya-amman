@@ -5,10 +5,13 @@ import {
   attendanceSchema,
   employeeAccountSchema,
   insideZone,
+  jobFieldsSchema,
   jobTitleSchema,
   netWeight,
+  readJobDetails,
   recordSchema,
   sectionSchema,
+  validateJobDetails,
 } from "./domain";
 
 const zone = { latitude: 31.9539, longitude: 35.9106, radius_m: 500 };
@@ -139,5 +142,90 @@ describe("Job titles", () => {
   it("rejects names outside 2-80 characters", () => {
     expect(jobTitleSchema.safeParse({ name: "ا" }).success).toBe(false);
     expect(jobTitleSchema.safeParse({ name: "ا".repeat(81) }).success).toBe(false);
+  });
+});
+
+describe("Job title dynamic fields", () => {
+  const fields = jobFieldsSchema.parse([
+    { key: "license_number", label_ar: "رقم الرخصة", type: "text", required: true },
+    { key: "license_expiry", label_ar: "تاريخ الانتهاء", type: "date", required: true },
+    {
+      key: "license_category",
+      label_ar: "الفئة",
+      type: "select",
+      required: true,
+      options: ["خصوصي", "عمومي"],
+    },
+    { key: "experience_years", label_ar: "سنوات الخبرة", type: "number" },
+    { key: "agreed", label_ar: "أوافق", type: "checkbox", required: true },
+  ]);
+
+  it("normalises values, converts checkboxes and ignores unknown keys", () => {
+    const details = validateJobDetails(fields, {
+      license_number: "  12345  ",
+      license_expiry: "2027-01-01",
+      license_category: "خصوصي",
+      experience_years: "5",
+      agreed: "on",
+      injected: "ignored",
+    });
+    expect(details).toEqual({
+      license_number: "12345",
+      license_expiry: "2027-01-01",
+      license_category: "خصوصي",
+      experience_years: "5",
+      agreed: true,
+    });
+  });
+
+  it("rejects missing required fields and invalid values", () => {
+    expect(() =>
+      validateJobDetails(fields, {
+        license_expiry: "2027-01-01",
+        license_category: "خصوصي",
+        agreed: "on",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateJobDetails(fields, {
+        license_number: "12345",
+        license_expiry: "2027-01-01",
+        license_category: "غير معروف",
+        agreed: "on",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateJobDetails(fields, {
+        license_number: "12345",
+        license_expiry: "2027-01-01",
+        license_category: "خصوصي",
+        experience_years: "abc",
+        agreed: "on",
+      }),
+    ).toThrow();
+    expect(() =>
+      validateJobDetails(fields, {
+        license_number: "12345",
+        license_expiry: "2027-01-01",
+        license_category: "خصوصي",
+        agreed: "on",
+      }),
+    ).not.toThrow();
+  });
+
+  it("keeps only optional fields that were provided", () => {
+    const details = validateJobDetails(fields, {
+      license_number: "12345",
+      license_expiry: "2027-01-01",
+      license_category: "خصوصي",
+      agreed: true,
+    });
+    expect(details).not.toHaveProperty("experience_years");
+  });
+
+  it("reads stored details defensively", () => {
+    expect(readJobDetails({ a: "b", flag: true })).toEqual({ a: "b", flag: true });
+    expect(readJobDetails(null)).toEqual({});
+    expect(readJobDetails([1, 2])).toEqual({});
   });
 });

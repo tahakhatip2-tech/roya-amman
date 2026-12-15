@@ -10,8 +10,12 @@ import {
   attendanceAllowed,
   attendanceSchema,
   employeeAccountSchema,
+  jobFieldsSchema,
   jobTitleSchema,
+  jobTitleUpdateSchema,
   recordSchema,
+  validateJobDetails,
+  type JobField,
 } from "./domain";
 import { getManagedWorkspace } from "./data";
 
@@ -36,14 +40,32 @@ export async function saveRecord(input: unknown) {
       const status = z
         .enum(["working", "off_duty", "leave", "absent", "outside"])
         .parse(data.status || "off_duty");
+      const jobTitleId = data.job_title_id || null;
+      let jobTitleName = data.job_title || "عامل نظافة";
+      let fields: JobField[] = [];
+      if (jobTitleId) {
+        const { data: title, error: titleError } = await supabase
+          .from("job_titles")
+          .select("name, form_fields")
+          .eq("id", jobTitleId)
+          .maybeSingle();
+        if (titleError) throw new Error(titleError.message);
+        if (!title) throw new Error("المسمى الوظيفي غير صالح");
+        const parsedFields = jobFieldsSchema.safeParse(title.form_fields);
+        if (!parsedFields.success) throw new Error("تعريف حقول المسمى الوظيفي غير صالح");
+        jobTitleName = title.name;
+        fields = parsedFields.data;
+      }
+      const details = validateJobDetails(fields, data.details);
       result = await supabase
         .from("employees")
         .upsert({
           ...common,
           full_name: data.name,
           employee_code: data.code,
-          job_title: data.job_title || "عامل نظافة",
-          job_title_id: data.job_title_id || null,
+          job_title: jobTitleName,
+          job_title_id: jobTitleId,
+          details,
           city_id: data.city_id || null,
           zone_id: data.zone_id || null,
           status,
@@ -156,7 +178,7 @@ export async function createJobTitle(input: unknown) {
 
   const { data: created, error } = await supabase
     .from("job_titles")
-    .insert({ name: data.name, code: data.code })
+    .insert({ name: data.name, code: data.code, color: data.color, icon: data.icon })
     .select("*")
     .single();
 
@@ -167,6 +189,38 @@ export async function createJobTitle(input: unknown) {
 
   revalidateOperations();
   return created;
+}
+
+export async function updateJobTitle(input: unknown) {
+  const data = jobTitleUpdateSchema.parse(input);
+  const { supabase, user } = await getAuthContext();
+  await getManagedWorkspace(supabase, user.id);
+
+  const { id, ...parsed } = data;
+  const changes: {
+    name?: string;
+    color?: string;
+    icon?: string;
+    form_fields?: JobField[];
+  } = {};
+  if (parsed.name !== undefined) changes.name = parsed.name;
+  if (parsed.color !== undefined) changes.color = parsed.color;
+  if (parsed.icon !== undefined) changes.icon = parsed.icon;
+  if (parsed.form_fields !== undefined) changes.form_fields = parsed.form_fields;
+  const { data: updated, error } = await supabase
+    .from("job_titles")
+    .update(changes)
+    .eq("id", id)
+    .select("*")
+    .single();
+
+  if (error) {
+    if (error.code === "23505") throw new Error("هذا المسمى الوظيفي موجود مسبقاً");
+    throw new Error(error.message);
+  }
+
+  revalidateOperations();
+  return updated;
 }
 
 export async function setJobTitleActive(input: unknown) {
@@ -402,16 +456,21 @@ export async function registerEmployeeWithAccount(input: unknown) {
 
   const jobTitleId = data.job_title_id || null;
   let jobTitleName = data.job_title || "عامل نظافة";
+  let detailFields: JobField[] = [];
   if (jobTitleId) {
     const { data: title, error: titleError } = await supabase
       .from("job_titles")
-      .select("name, is_active")
+      .select("name, is_active, form_fields")
       .eq("id", jobTitleId)
       .maybeSingle();
     if (titleError) throw new Error(titleError.message);
     if (!title || !title.is_active) throw new Error("المسمى الوظيفي غير صالح أو مؤرشف");
+    const parsedFields = jobFieldsSchema.safeParse(title.form_fields);
+    if (!parsedFields.success) throw new Error("تعريف حقول المسمى الوظيفي غير صالح");
     jobTitleName = title.name;
+    detailFields = parsedFields.data;
   }
+  const details = validateJobDetails(detailFields, data.details);
 
   const { data: created, error: createError } = await admin.auth.admin.createUser({
     email: loginEmail,
@@ -469,6 +528,7 @@ export async function registerEmployeeWithAccount(input: unknown) {
         full_name: data.name,
         job_title: jobTitleName,
         job_title_id: jobTitleId,
+        details,
         city_id: data.city_id || null,
         zone_id: zoneId,
         status: "off_duty",

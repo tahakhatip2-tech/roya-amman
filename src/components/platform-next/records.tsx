@@ -20,11 +20,16 @@ import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import type { Employee, PlatformData, RecordInput } from "@/features/operations/domain";
+import { jobFieldsSchema, readJobDetails } from "@/features/operations/domain";
 import { deleteRecord, saveRecord } from "@/features/operations/actions";
+import { collectJobDetails } from "@/features/operations/detail-form";
 import { getBrowserSupabase } from "@/lib/supabase/browser";
 import { useText } from "./providers";
 import { PageHeading } from "./shell";
 import { RegisterEmployeeDialog } from "./register-employee-dialog";
+import { DynamicFields } from "./dynamic-fields";
+import { jobTitleIcon } from "./job-title-icon";
+import { JobTitleSlider } from "./job-title-slider";
 import { JobTitleDialog } from "./job-title-dialog";
 
 type Entity = "employees" | "cities" | "zones" | "fleet" | "facilities" | "routes";
@@ -472,6 +477,7 @@ export function RecordsPage({ data, entity }: { data: PlatformData; entity: Enti
                       job_title_id: e.job_title_id ?? "",
                       status: e.status,
                       job_title: e.job_title,
+                      details: readJobDetails(e.details),
                     }),
                   onDelete: (id: string) => setDeleting(id),
                 }
@@ -650,7 +656,13 @@ function RecordDialog({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [city, setCity] = useState(initial.city_id ?? "");
+  const [jobTitleId, setJobTitleId] = useState(initial.job_title_id ?? "");
   const entity = initial.entity;
+  const selectedTitle = data.jobTitles.find((item) => item.id === jobTitleId);
+  const parsedFields = jobFieldsSchema.safeParse(selectedTitle?.form_fields ?? []);
+  const detailFields = parsedFields.success ? parsedFields.data : [];
+  const accent = selectedTitle?.color || "#16a34a";
+  const SelectedIcon = jobTitleIcon(selectedTitle?.icon ?? "sparkles");
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -669,7 +681,8 @@ function RecordDialog({
         zone_id: String(fields["zone_id"] ?? initial.zone_id ?? ""),
         status: String(fields["status"] ?? initial.status ?? ""),
         job_title: String(fields["job_title"] ?? initial.job_title ?? ""),
-        job_title_id: String(fields["job_title_id"] ?? initial.job_title_id ?? ""),
+        job_title_id: jobTitleId,
+        details: collectJobDetails(form),
         latitude: Number(fields["latitude"] ?? initial.latitude ?? 31.9539),
         longitude: Number(fields["longitude"] ?? initial.longitude ?? 35.9106),
         radius_m: Number(fields["radius_m"] ?? initial.radius_m ?? 500),
@@ -686,13 +699,44 @@ function RecordDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent dir={t("rtl", "ltr")}>
-        <DialogTitle>
+      <DialogContent
+        dir={t("rtl", "ltr")}
+        style={entity === "employees" ? { borderColor: `${accent}66` } : undefined}
+      >
+        <DialogTitle className="flex items-center gap-2">
+          {entity === "employees" && (
+            <span className="title-color-chip" style={{ background: accent }}>
+              <SelectedIcon size={14} />
+            </span>
+          )}
           {initial.id
             ? t("تعديل السجل والتعيين", "Edit record & assignment")
             : t("إضافة سجل جديد", "Add a new record")}
         </DialogTitle>
         <DialogDescription>{t("بيانات مساحة شركتك", "Your company records")}</DialogDescription>
+        {entity === "employees" && (
+          <div className="job-title-picker">
+            <JobTitleSlider titles={data.jobTitles} value={jobTitleId} onChange={setJobTitleId} />
+            {selectedTitle && (
+              <div className="job-title-selected" style={{ borderColor: `${accent}59` }}>
+                <span className="title-color-chip" style={{ background: accent }}>
+                  <SelectedIcon size={14} />
+                </span>
+                <div>
+                  <b>{selectedTitle.name}</b>
+                  <p>
+                    {detailFields.length
+                      ? t(
+                          `سيتم عرض ${detailFields.length} حقول خاصة بهذا المسمى`,
+                          `${detailFields.length} title-specific fields`,
+                        )
+                      : t("لا توجد حقول إضافية لهذا المسمى", "No extra fields for this title")}
+                  </p>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
         <form onSubmit={submit} className="flex flex-col gap-5">
           <div className="field-grid">
             <label className="field full">
@@ -715,21 +759,6 @@ function RecordDialog({
                     ? t("الاسم بالإنجليزية", "English name")
                     : t("رمز المنطقة", "Zone code")}
                 <input name="code" required={entity !== "cities"} defaultValue={initial.code} />
-              </label>
-            )}
-            {entity === "employees" && (
-              <label className="field">
-                {t("المسمى الوظيفي", "Job title")}
-                <select name="job_title_id" defaultValue={initial.job_title_id}>
-                  <option value="">{t("بدون مسمى", "No title")}</option>
-                  {data.jobTitles
-                    .filter((item) => item.is_active || item.id === initial.job_title_id)
-                    .map((item) => (
-                      <option value={item.id} key={item.id}>
-                        {item.name}
-                      </option>
-                    ))}
-                </select>
               </label>
             )}
             {entity === "fleet" && (
@@ -823,6 +852,14 @@ function RecordDialog({
               </label>
             )}
           </div>
+          {entity === "employees" && (
+            <DynamicFields
+              key={jobTitleId}
+              fields={detailFields}
+              details={jobTitleId === initial.job_title_id ? readJobDetails(initial.details) : {}}
+              accent={accent}
+            />
+          )}
           {error && (
             <p className="form-error" role="alert">
               {error}
